@@ -60,7 +60,7 @@ public final class MainActivity extends Activity {
         }
         setContentView(page);
         TextView title = new TextView(this);
-        title.setText("GUARDIAN • " + BuildConfig.VERSION_NAME); title.setTextSize(28); title.setTextColor(Color.rgb(20, 50, 80));
+        title.setText("GUARDIAN"); title.setTextSize(28); title.setTextColor(Color.rgb(20, 50, 80));
         page.addView(title);
         health = new TextView(this); health.setTextSize(15); page.addView(health);
         LinearLayout healthActions = new LinearLayout(this);
@@ -70,7 +70,7 @@ public final class MainActivity extends Activity {
         refreshButton.setOnClickListener(v -> refresh());
         healthActions.addView(refreshButton, new LinearLayout.LayoutParams(0, -2, 1));
         Button details = new Button(this); details.setText("Details");
-        details.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle("Device health measurements")
+        details.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle("Device health measurements • v" + BuildConfig.VERSION_NAME)
             .setMessage(displayed == null ? "Reading device..." : brain.summary(displayed))
             .setPositiveButton("Close", null).show());
         healthActions.addView(details, new LinearLayout.LayoutParams(0, -2, 1));

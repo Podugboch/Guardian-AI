@@ -22,52 +22,34 @@ public final class GuardianBrain {
     public String summary(HealthSnapshot h) {
         return battery(h) + "\n" + storage(h) + "\n" + memory(h) + "\n" + thermal(h);
     }
+    private java.util.List<String> previous = new java.util.ArrayList<>();
+    public java.util.List<String> context() { return new java.util.ArrayList<>(previous); }
+    public void clearContext() { previous.clear(); }
     public String answer(String message, HealthSnapshot h) {
-        String q = message.toLowerCase(Locale.ROOT).trim();
-        if (q.matches(".*\\b(virus|malware|hack|threat|security|antivirus)\\b.*")) {
-            lastTopic = "security";
-            return "I do not have malware scanning capability in this version and cannot verify whether your phone is infected. Use Android's supported security tools.";
-        }
-        if (q.matches(".*\\b(delete|clean|remove|junk|uninstall)\\b.*")) {
-            lastTopic = "storage";
-            return storage(h) + " I cannot delete personal files or other apps' data. Open storage settings to review files yourself.";
-        }
-        boolean batteryRequested = q.matches("(?s).*\\b(battery|charging|charge|power)\\b.*");
-        boolean storageRequested = q.matches("(?s).*\\b(storage|space|disk)\\b.*");
-        boolean memoryRequested = q.matches("(?s).*\\b(ram|memory)\\b.*");
-        boolean thermalRequested = q.matches("(?s).*\\b(hot|heat|overheating|temperature|thermal|warm)\\b.*");
-        int count = (batteryRequested ? 1 : 0) + (storageRequested ? 1 : 0) +
-            (memoryRequested ? 1 : 0) + (thermalRequested ? 1 : 0);
-        if (count > 1) {
-            java.util.List<String> answers = new java.util.ArrayList<>();
-            if (batteryRequested) answers.add(battery(h));
-            if (storageRequested) answers.add(storage(h));
-            if (memoryRequested) answers.add(memory(h));
-            if (thermalRequested) answers.add(thermal(h));
-            lastTopic = "summary";
-            return String.join("\n", answers);
-        }
-        if (batteryRequested) { lastTopic = "battery"; return battery(h); }
-        if (memoryRequested && !q.matches("(?s).*\\b(slow|performance|lag|speed)\\b.*")) {
-            lastTopic = "performance"; return memory(h);
-        }
-        if (q.matches(".*\\b(storage|space|disk)\\b.*")) { lastTopic = "storage"; return storage(h); }
-        if (q.matches(".*\\b(hot|heat|overheating|temperature|thermal|warm)\\b.*")) { lastTopic = "thermal"; return thermal(h) + " " + battery(h); }
-        if (q.matches(".*\\b(slow|performance|lag|ram|memory|speed)\\b.*")) {
-            lastTopic = "performance";
-            return memory(h) + " " + storage(h) + " These readings alone cannot establish the cause of slowness.";
-        }
-        if (q.matches(".*\\b(health|status|doing|check|diagnose|summary)\\b.*")) { lastTopic = "summary"; return summary(h); }
-        if (q.matches(".*\\b(why|help|fix|what can i do|tell me more)\\b.*")) {
-            switch (lastTopic) {
-                case "storage": return storage(h) + " Review downloads and unused apps through storage settings.";
-                case "battery": return battery(h) + " Check Android battery usage to identify high consumption; I cannot attribute drain to individual apps yet.";
-                case "thermal": return thermal(h) + " Avoid intensive tasks while the device is hot.";
-                case "performance": return memory(h) + " " + storage(h) + " Check whether the slowdown persists after closing demanding tasks.";
-                case "security": return "I cannot verify malware. Review Android's security settings and trusted app sources.";
-                default: break;
-            }
-        }
-        return "I can check your battery, storage, memory and thermal status. Ask me how your phone is doing. I use local diagnostic rules, not a general AI model yet.";
+        return answerWithTopics(message, h, null);
+    }
+    public String answerWithTopics(String message, HealthSnapshot h, java.util.List<String> remote) {
+        java.util.List<String> topics = TopicPolicy.resolve(message, previous, remote);
+        if (topics.isEmpty())
+            return "I can help with your phone's battery, storage, memory, temperature and health. What would you like to check?";
+        previous = new java.util.ArrayList<>(topics);
+        java.util.List<String> answers = new java.util.ArrayList<>();
+        boolean all = topics.contains("summary");
+        if (all || topics.contains("battery")) answers.add(battery(h));
+        if (all || topics.contains("storage")) answers.add(storage(h));
+        if (all || topics.contains("memory")) answers.add(memory(h));
+        if (all || topics.contains("thermal")) answers.add(thermal(h));
+        if (topics.contains("security")) answers.add("I cannot verify whether your phone is infected. These readings are not a malware scan. Use Android's supported security tools.");
+        String q = message.toLowerCase(Locale.ROOT);
+        boolean followup = q.matches("(?s).*\\b(why|help|what can i do|tell me more|fix)\\b.*");
+        if ((followup || TopicPolicy.asksAction(message)) && (all || topics.contains("storage")))
+            answers.add("I have not deleted anything. You can use Open Android storage settings to review downloads and unused apps, then refresh so I can measure the change.");
+        if (followup && (all || topics.contains("battery")))
+            answers.add("Check Android battery usage; I cannot attribute drain to individual apps yet.");
+        if (followup && (all || topics.contains("memory")))
+            answers.add("Review active workloads. These readings alone cannot establish the cause of slowness.");
+        if (TopicPolicy.asksAction(message) && !(all || topics.contains("storage")))
+            answers.add("I have not changed any device settings or performed a repair.");
+        return String.join("\n", answers);
     }
 }

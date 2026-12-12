@@ -4,6 +4,11 @@ The model selects a finite set of topics; it never receives tools or executes ac
 import json
 import os
 import urllib.request
+from urllib.parse import urlsplit
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 from intelligence.conversation import TOPICS
 
 class OpenAICompatiblePlanner:
@@ -11,7 +16,8 @@ class OpenAICompatiblePlanner:
         self.url = os.environ["GUARDIAN_MODEL_URL"]
         self.key = os.environ["GUARDIAN_MODEL_KEY"]
         self.model = os.environ["GUARDIAN_MODEL_NAME"]
-        if not self.url.startswith("https://") or not self.key or not self.model:
+        uri = urlsplit(self.url)
+        if uri.scheme != "https" or not uri.hostname or uri.username or uri.password or uri.fragment or not self.key or not self.model:
             raise ValueError("invalid model configuration")
 
     def topics(self, message: str, previous: tuple[str, ...]) -> list[str]:
@@ -27,7 +33,7 @@ class OpenAICompatiblePlanner:
         }
         request = urllib.request.Request(self.url, data=json.dumps(payload).encode(),
             headers={"Authorization": "Bearer " + self.key, "Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(request, timeout=8) as response:
+        with urllib.request.build_opener(NoRedirect()).open(request, timeout=8) as response:
             raw = response.read(32769)
         if len(raw) > 32768:
             raise ValueError("oversize model response")

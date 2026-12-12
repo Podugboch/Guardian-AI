@@ -32,7 +32,7 @@ public final class HealthHistory {
             if (!p.edit().putBoolean(ENABLED, false).putLong(GENERATION, generation(c)+1).commit())
                 throw new IllegalStateException("Could not save preference");
             db(c).health().clear();
-        } else if (!p.edit().putBoolean(ENABLED, true).commit())
+        } else if (!enabled(c) && !p.edit().putBoolean(ENABLED, true).putLong(GENERATION, generation(c)+1).commit())
             throw new IllegalStateException("Could not save preference");
     }
     public static synchronized void clear(Context c) {

@@ -60,7 +60,7 @@ public final class MainActivity extends Activity {
         }
         setContentView(page);
         TextView title = new TextView(this);
-        title.setText("GUARDIAN"); title.setTextSize(28); title.setTextColor(Color.rgb(20, 50, 80));
+        title.setText("GUARDIAN • " + BuildConfig.VERSION_NAME); title.setTextSize(28); title.setTextColor(Color.rgb(20, 50, 80));
         page.addView(title);
         health = new TextView(this); health.setTextSize(15); page.addView(health);
         LinearLayout healthActions = new LinearLayout(this);

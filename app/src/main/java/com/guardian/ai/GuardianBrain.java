@@ -32,7 +32,25 @@ public final class GuardianBrain {
             lastTopic = "storage";
             return storage(h) + " I cannot delete personal files or other apps' data. Open storage settings to review files yourself.";
         }
-        if (q.matches(".*\\b(battery|charging|charge|power)\\b.*")) { lastTopic = "battery"; return battery(h); }
+        boolean batteryRequested = q.matches("(?s).*\\b(battery|charging|charge|power)\\b.*");
+        boolean storageRequested = q.matches("(?s).*\\b(storage|space|disk)\\b.*");
+        boolean memoryRequested = q.matches("(?s).*\\b(ram|memory)\\b.*");
+        boolean thermalRequested = q.matches("(?s).*\\b(hot|heat|overheating|temperature|thermal|warm)\\b.*");
+        int count = (batteryRequested ? 1 : 0) + (storageRequested ? 1 : 0) +
+            (memoryRequested ? 1 : 0) + (thermalRequested ? 1 : 0);
+        if (count > 1) {
+            java.util.List<String> answers = new java.util.ArrayList<>();
+            if (batteryRequested) answers.add(battery(h));
+            if (storageRequested) answers.add(storage(h));
+            if (memoryRequested) answers.add(memory(h));
+            if (thermalRequested) answers.add(thermal(h));
+            lastTopic = "summary";
+            return String.join("\n", answers);
+        }
+        if (batteryRequested) { lastTopic = "battery"; return battery(h); }
+        if (memoryRequested && !q.matches("(?s).*\\b(slow|performance|lag|speed)\\b.*")) {
+            lastTopic = "performance"; return memory(h);
+        }
         if (q.matches(".*\\b(storage|space|disk)\\b.*")) { lastTopic = "storage"; return storage(h); }
         if (q.matches(".*\\b(hot|heat|overheating|temperature|thermal|warm)\\b.*")) { lastTopic = "thermal"; return thermal(h) + " " + battery(h); }
         if (q.matches(".*\\b(slow|performance|lag|ram|memory|speed)\\b.*")) {

@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.Intent;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -35,7 +36,10 @@ public final class MainActivity extends Activity {
     private SpeechRecognizer recognizer;
     private TextToSpeech tts;
     private boolean ttsReady, voiceActive, foreground;
-    private int session;
+    private int session, voiceRetries, refreshSequence;
+    private final android.os.Handler voiceHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final java.util.concurrent.ExecutorService displayIo = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private HealthSnapshot displayed;
     private SharedPreferences prefs;
     private static final int MIC = 10, NOTIFICATIONS = 11;
 
@@ -56,25 +60,37 @@ public final class MainActivity extends Activity {
         }
         setContentView(page);
         TextView title = new TextView(this);
-        title.setText("GUARDIAN"); title.setTextSize(28); title.setTextColor(Color.rgb(20, 50, 80));
+        title.setText("GUARDIAN • " + BuildConfig.VERSION_NAME); title.setTextSize(28); title.setTextColor(Color.rgb(20, 50, 80));
         page.addView(title);
         health = new TextView(this); health.setTextSize(15); page.addView(health);
-        button(page, "Refresh device health", v -> refresh());
+        LinearLayout healthActions = new LinearLayout(this);
+        healthActions.setOrientation(LinearLayout.HORIZONTAL);
+        page.addView(healthActions);
+        Button refreshButton = new Button(this); refreshButton.setText("Refresh");
+        refreshButton.setOnClickListener(v -> refresh());
+        healthActions.addView(refreshButton, new LinearLayout.LayoutParams(0, -2, 1));
+        Button details = new Button(this); details.setText("Details");
+        details.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle("Device health measurements")
+            .setMessage(displayed == null ? "Reading device..." : brain.summary(displayed))
+            .setPositiveButton("Close", null).show());
+        healthActions.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
         Switch background = new Switch(this); background.setText("Periodic background health checks");
         background.setChecked(prefs.getBoolean("enabled", false)); page.addView(background);
         background.setOnCheckedChangeListener((b, enabled) -> {
-            prefs.edit().putBoolean("enabled", enabled).apply();
+            
             if (enabled) {
                 schedule();
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                     requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATIONS);
             } else {
-                WorkManager.getInstance(this).cancelUniqueWork(HealthWorker.WORK);
+                HealthSchedule.stop(this);
                 NotificationManager nm = getSystemService(NotificationManager.class);
                 if (nm != null) nm.cancel(1);
                 prefs.edit().putInt("last_alert", 0).apply();
             }
         });
+        button(page, "Health dashboard", v -> startActivity(new Intent(this, DashboardActivity.class)));
+        button(page, "Health history & privacy", v -> HistoryPanel.show(this));
         button(page, "Open Android storage settings", v -> {
             try { startActivity(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)); }
             catch (android.content.ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
@@ -104,14 +120,16 @@ public final class MainActivity extends Activity {
         });
         tts = new TextToSpeech(this, status -> runOnUiThread(() -> {
             if (status == TextToSpeech.SUCCESS && tts != null) {
-                int language = tts.setLanguage(Locale.getDefault());
-                ttsReady = language >= TextToSpeech.LANG_AVAILABLE;
+                ttsReady = VoiceQuality.configure(tts, Locale.getDefault());
             }
         }));
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String id) {}
             @Override public void onDone(String id) { runOnUiThread(() -> {
-                if (voiceActive && foreground && id.equals("reply-" + session)) listen();
+                if (voiceActive && foreground && id.equals("reply-" + session)) {
+                    final int current = session;
+                    voiceHandler.postDelayed(() -> { if (current == session) listen(); }, 350);
+                }
             }); }
             @Override public void onError(String id) { runOnUiThread(() -> {
                 if (voiceActive && id.equals("reply-" + session)) { stopVoice(); voiceStatus.setText("Speech output unavailable."); }
@@ -123,26 +141,71 @@ public final class MainActivity extends Activity {
     private Button button(LinearLayout page, String label, View.OnClickListener listener) {
         Button b = new Button(this); b.setText(label); b.setOnClickListener(listener); page.addView(b); return b;
     }
-    private void schedule() {
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(HealthWorker.WORK,
-            ExistingPeriodicWorkPolicy.KEEP, new PeriodicWorkRequest.Builder(HealthWorker.class, 15, TimeUnit.MINUTES).build());
-    }
+    private void schedule() { HealthSchedule.start(this); }
     private void refresh() {
+        final int sequence = ++refreshSequence;
+        long generation = HealthHistory.generation(this);
         HealthSnapshot h = DeviceMonitor.read(this);
+        displayed = h;
+        showHealth(h);
+        Context app = getApplicationContext();
+        if (HealthHistory.enabled(this)) HealthHistory.IO.execute(() -> {
+            try { HealthHistory.record(app, h, generation); }
+            catch (RuntimeException e) { android.util.Log.w("Guardian", "History save unavailable"); }
+        });
+        displayIo.execute(() -> {
+            HealthSnapshot enriched = DisplayCapacity.read(app, h);
+            runOnUiThread(() -> {
+                if (!isDestroyed() && !isFinishing() && sequence == refreshSequence) {
+                    displayed = enriched;
+                    showHealth(enriched);
+                }
+            });
+        });
+    }
+    private void showHealth(HealthSnapshot h) {
         long last = prefs.getLong("last_check", 0);
-        health.setText(brain.summary(h) + "\nMeasured: " + DateFormat.getTimeInstance().format(new Date(h.timestamp))
+        health.setText(CapacityText.compact(h) + "\nMeasured: " + DateFormat.getTimeInstance().format(new Date(h.timestamp))
             + "\nLast background check: " + (last == 0 ? "none" : DateFormat.getDateTimeInstance().format(new Date(last))));
     }
     private void reply(String message, boolean spoken) {
         HealthSnapshot h = DeviceMonitor.read(this);
-        String answer = brain.answer(message, h);
+        String question = message.toLowerCase(Locale.ROOT);
+        boolean maintenance = question.matches("(?s).*\\b(maintenance|feedback)\\b.*");
+        boolean baseline = question.matches("(?s).*\\b(baseline|anomaly|anomalies|unusual)\\b.*");
+        if (maintenance || baseline || question.matches("(?s).*\\b(history|trend|trends|yesterday|last 24 hours)\\b.*")) {
+            final int current = session;
+            Context app = getApplicationContext();
+            HealthHistory.IO.execute(() -> {
+                String result;
+                try { result = maintenance ? HealthHistory.maintenanceReport(app) : baseline ? HealthHistory.baseline(app, h) : HealthHistory.report(app); }
+                catch (RuntimeException e) { result = "Health history is unavailable."; }
+                final String answer = result;
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed() && (!spoken || (voiceActive && foreground && current == session)))
+                        deliverReply(message, answer, spoken);
+                });
+            });
+            return;
+        }
+        final int current = session;
+        Context app = getApplicationContext();
+        displayIo.execute(() -> {
+            HealthSnapshot enriched = DisplayCapacity.read(app, h);
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed() && (!spoken || (voiceActive && foreground && current == session)))
+                    deliverReply(message, brain.answer(message, enriched), spoken);
+            });
+        });
+    }
+    private void deliverReply(String message, String answer, boolean spoken) {
         chat.append("\nYou: " + message + "\nGuardian: " + answer + "\n");
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
         refresh();
         if (spoken && voiceActive) {
             if (!ttsReady) { stopVoice(); voiceStatus.setText("Text-to-speech unavailable. Read the answer above."); return; }
             voiceStatus.setText("Guardian speaking…");
-            int result = tts.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "reply-" + session);
+            int result = tts.speak(VoiceQuality.spokenText(answer), TextToSpeech.QUEUE_FLUSH, null, "reply-" + session);
             if (result == TextToSpeech.ERROR) { stopVoice(); voiceStatus.setText("Speech output failed."); }
         }
     }
@@ -156,7 +219,7 @@ public final class MainActivity extends Activity {
                 recognizer = SpeechRecognizer.createSpeechRecognizer(this);
             else { voiceStatus.setText("No speech recognition service installed."); return; }
         } catch (RuntimeException e) { stopVoice(); voiceStatus.setText("Could not start speech recognition."); return; }
-        voiceActive = true; session++; voiceButton.setText("Stop voice conversation");
+        voiceActive = true; session++; voiceRetries = 0; voiceButton.setText("Stop voice conversation");
         final int current = session;
         recognizer.setRecognitionListener(new RecognitionListener() {
             private boolean valid() { return voiceActive && foreground && session == current; }
@@ -166,20 +229,32 @@ public final class MainActivity extends Activity {
             @Override public void onBufferReceived(byte[] data) {}
             @Override public void onEndOfSpeech() { if (valid()) voiceStatus.setText("Processing…"); }
             @Override public void onError(int error) {
-                if (valid()) { stopVoice(); voiceStatus.setText("Voice paused (recognition error " + error + "). Tap start to retry."); }
+                if (!valid()) return;
+                if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+                    retryVoice();
+                else { stopVoice(); voiceStatus.setText("Voice paused (recognition error " + error + "). Tap start to retry."); }
             }
             @Override public void onResults(Bundle results) {
                 if (!valid()) return;
                 ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 if (matches == null || matches.isEmpty() || matches.get(0).trim().isEmpty()) {
-                    stopVoice(); voiceStatus.setText("No speech recognized. Tap start to retry."); return;
+                    retryVoice(); return;
                 }
+                voiceRetries = 0;
                 reply(matches.get(0), true);
             }
             @Override public void onPartialResults(Bundle b) {}
             @Override public void onEvent(int type, Bundle b) {}
         });
         listen();
+    }
+    private void retryVoice() {
+        if (++voiceRetries > 2) {
+            stopVoice(); voiceStatus.setText("I could not hear you clearly. Tap start to try again."); return;
+        }
+        voiceStatus.setText("I didn't catch that. Listening again shortly…");
+        final int current = session;
+        voiceHandler.postDelayed(() -> { if (session == current) listen(); }, 800);
     }
     private void listen() {
         if (!voiceActive || !foreground || recognizer == null) return;
@@ -191,7 +266,7 @@ public final class MainActivity extends Activity {
         catch (RuntimeException e) { stopVoice(); voiceStatus.setText("Could not listen. Tap start to retry."); }
     }
     private void stopVoice() {
-        voiceActive = false; session++;
+        voiceActive = false; session++; voiceHandler.removeCallbacksAndMessages(null);
         if (recognizer != null) { recognizer.cancel(); recognizer.destroy(); recognizer = null; }
         if (tts != null) tts.stop();
         voiceButton.setText("Start voice conversation");
@@ -207,5 +282,5 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() { super.onResume(); foreground = true; refresh(); }
     @Override protected void onPause() { foreground = false; stopVoice(); super.onPause(); }
-    @Override protected void onDestroy() { stopVoice(); if (tts != null) { tts.shutdown(); tts = null; } super.onDestroy(); }
+    @Override protected void onDestroy() { stopVoice(); displayIo.shutdownNow(); if (tts != null) { tts.shutdown(); tts = null; } super.onDestroy(); }
 }

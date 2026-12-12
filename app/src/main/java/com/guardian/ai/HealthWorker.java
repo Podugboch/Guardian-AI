@@ -25,7 +25,14 @@ public final class HealthWorker extends Worker {
         Context context = getApplicationContext();
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (!prefs.getBoolean("enabled", false)) return Result.success();
+        long generation = HealthHistory.generation(context);
         HealthSnapshot h = DeviceMonitor.read(context);
+        if (prefs.getBoolean("enabled", false)) {
+            try { HealthHistory.record(context, h, generation); }
+            catch (RuntimeException e) { android.util.Log.w("Guardian", "History save unavailable"); }
+        }
+        int target = (h.lowStorage() || h.severeThermal() || h.lowMemory) ? 15 : 60;
+        if (prefs.getInt("interval_minutes", -1) != target) HealthSchedule.adapt(context, h);
         int flags = (h.lowStorage() ? 1 : 0) | (h.severeThermal() ? 2 : 0);
         prefs.edit().putLong("last_check", h.timestamp).apply();
         if (!prefs.getBoolean("enabled", false)) return Result.success();
@@ -37,7 +44,7 @@ public final class HealthWorker extends Worker {
             prefs.edit().putInt("last_alert", 0).apply();
         } else if (flags != prefs.getInt("last_alert", 0) && nm.areNotificationsEnabled()
                 && (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)) {
-            String msg = (h.lowStorage() ? "Internal storage below 10%. " : "")
+            String msg = (h.lowStorage() ? "Data filesystem free storage below 10%. " : "")
                 + (h.severeThermal() ? "Severe thermal stress reported by Android." : "");
             Intent intent = new Intent(context, MainActivity.class);
             PendingIntent pending = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

@@ -1,10 +1,12 @@
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
 }
 android {
     namespace 'com.guardian.ai'
     compileSdk 35
+    buildFeatures { compose true }
     defaultConfig {
         applicationId 'com.guardian.ai'
         minSdk 26
@@ -22,5 +24,8 @@ dependencies {
     implementation 'androidx.work:work-runtime:2.10.0'
     implementation 'androidx.room:room-runtime:2.7.2'
     annotationProcessor 'androidx.room:room-compiler:2.7.2'
+    implementation platform('androidx.compose:compose-bom:2025.05.01')
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.activity:activity-compose:1.10.1'
     testImplementation 'junit:junit:4.13.2'
 }

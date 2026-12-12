@@ -25,10 +25,16 @@ object KotlinDeviceMonitor {
         manager?.getMemoryInfo(memory)
         val power = context.getSystemService(PowerManager::class.java)
         val thermal = if (Build.VERSION.SDK_INT >= 29 && power != null) power.currentThermalStatus else -1
+        val plugged = battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1) ?: -1
+        val powerConnected = when {
+            plugged < 0 -> -1
+            plugged == 0 -> 0
+            else -> 1
+        }
         return HealthSnapshot(percent, temp, storage?.availableBytes ?: -1L,
             storage?.totalBytes ?: -1L, if (manager == null) -1L else memory.availMem,
             if (manager == null) -1L else memory.totalMem, manager != null && memory.lowMemory,
-            thermal, System.currentTimeMillis())
+            thermal, System.currentTimeMillis(), powerConnected)
     }
 
     internal fun batteryPercent(level: Int, scale: Int): Int =

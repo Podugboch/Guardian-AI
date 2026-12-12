@@ -76,6 +76,7 @@ public final class MainActivity extends Activity {
                 prefs.edit().putInt("last_alert", 0).apply();
             }
         });
+        button(page, "Health dashboard", v -> startActivity(new Intent(this, DashboardActivity.class)));
         button(page, "Health history & privacy", v -> HistoryPanel.show(this));
         button(page, "Open Android storage settings", v -> {
             try { startActivity(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)); }
@@ -142,12 +143,15 @@ public final class MainActivity extends Activity {
     }
     private void reply(String message, boolean spoken) {
         HealthSnapshot h = DeviceMonitor.read(this);
-        if (message.toLowerCase(Locale.ROOT).matches("(?s).*\\b(history|trend|trends|yesterday|last 24 hours)\\b.*")) {
+        String question = message.toLowerCase(Locale.ROOT);
+        boolean maintenance = question.matches("(?s).*\\b(maintenance|feedback)\\b.*");
+        boolean baseline = question.matches("(?s).*\\b(baseline|anomaly|anomalies|unusual)\\b.*");
+        if (maintenance || baseline || question.matches("(?s).*\\b(history|trend|trends|yesterday|last 24 hours)\\b.*")) {
             final int current = session;
             Context app = getApplicationContext();
             HealthHistory.IO.execute(() -> {
                 String result;
-                try { result = HealthHistory.report(app); }
+                try { result = maintenance ? HealthHistory.maintenanceReport(app) : baseline ? HealthHistory.baseline(app, h) : HealthHistory.report(app); }
                 catch (RuntimeException e) { result = "Health history is unavailable."; }
                 final String answer = result;
                 runOnUiThread(() -> {

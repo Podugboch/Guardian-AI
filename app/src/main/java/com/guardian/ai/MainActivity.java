@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.Intent;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -63,18 +64,19 @@ public final class MainActivity extends Activity {
         Switch background = new Switch(this); background.setText("Periodic background health checks");
         background.setChecked(prefs.getBoolean("enabled", false)); page.addView(background);
         background.setOnCheckedChangeListener((b, enabled) -> {
-            prefs.edit().putBoolean("enabled", enabled).apply();
+            
             if (enabled) {
                 schedule();
                 if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                     requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATIONS);
             } else {
-                WorkManager.getInstance(this).cancelUniqueWork(HealthWorker.WORK);
+                HealthSchedule.stop(this);
                 NotificationManager nm = getSystemService(NotificationManager.class);
                 if (nm != null) nm.cancel(1);
                 prefs.edit().putInt("last_alert", 0).apply();
             }
         });
+        button(page, "Health history & privacy", v -> HistoryPanel.show(this));
         button(page, "Open Android storage settings", v -> {
             try { startActivity(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)); }
             catch (android.content.ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
@@ -123,19 +125,41 @@ public final class MainActivity extends Activity {
     private Button button(LinearLayout page, String label, View.OnClickListener listener) {
         Button b = new Button(this); b.setText(label); b.setOnClickListener(listener); page.addView(b); return b;
     }
-    private void schedule() {
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(HealthWorker.WORK,
-            ExistingPeriodicWorkPolicy.KEEP, new PeriodicWorkRequest.Builder(HealthWorker.class, 15, TimeUnit.MINUTES).build());
-    }
+    private void schedule() { HealthSchedule.start(this); }
     private void refresh() {
+        long generation = HealthHistory.generation(this);
         HealthSnapshot h = DeviceMonitor.read(this);
+        if (HealthHistory.enabled(this)) {
+            Context app = getApplicationContext();
+            HealthHistory.IO.execute(() -> {
+                try { HealthHistory.record(app, h, generation); }
+                catch (RuntimeException e) { android.util.Log.w("Guardian", "History save unavailable"); }
+            });
+        }
         long last = prefs.getLong("last_check", 0);
         health.setText(brain.summary(h) + "\nMeasured: " + DateFormat.getTimeInstance().format(new Date(h.timestamp))
             + "\nLast background check: " + (last == 0 ? "none" : DateFormat.getDateTimeInstance().format(new Date(last))));
     }
     private void reply(String message, boolean spoken) {
         HealthSnapshot h = DeviceMonitor.read(this);
-        String answer = brain.answer(message, h);
+        if (message.toLowerCase(Locale.ROOT).matches("(?s).*\\b(history|trend|trends|yesterday|last 24 hours)\\b.*")) {
+            final int current = session;
+            Context app = getApplicationContext();
+            HealthHistory.IO.execute(() -> {
+                String result;
+                try { result = HealthHistory.report(app); }
+                catch (RuntimeException e) { result = "Health history is unavailable."; }
+                final String answer = result;
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed() && (!spoken || (voiceActive && foreground && current == session)))
+                        deliverReply(message, answer, spoken);
+                });
+            });
+            return;
+        }
+        deliverReply(message, brain.answer(message, h), spoken);
+    }
+    private void deliverReply(String message, String answer, boolean spoken) {
         chat.append("\nYou: " + message + "\nGuardian: " + answer + "\n");
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
         refresh();

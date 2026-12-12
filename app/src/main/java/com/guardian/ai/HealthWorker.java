@@ -25,7 +25,14 @@ public final class HealthWorker extends Worker {
         Context context = getApplicationContext();
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (!prefs.getBoolean("enabled", false)) return Result.success();
+        long generation = HealthHistory.generation(context);
         HealthSnapshot h = DeviceMonitor.read(context);
+        if (prefs.getBoolean("enabled", false)) {
+            try { HealthHistory.record(context, h, generation); }
+            catch (RuntimeException e) { android.util.Log.w("Guardian", "History save unavailable"); }
+        }
+        int target = (h.lowStorage() || h.severeThermal() || h.lowMemory) ? 15 : 60;
+        if (prefs.getInt("interval_minutes", -1) != target) HealthSchedule.adapt(context, h);
         int flags = (h.lowStorage() ? 1 : 0) | (h.severeThermal() ? 2 : 0);
         prefs.edit().putLong("last_check", h.timestamp).apply();
         if (!prefs.getBoolean("enabled", false)) return Result.success();

@@ -44,7 +44,7 @@ public final class HealthWorker extends Worker {
             prefs.edit().putInt("last_alert", 0).apply();
         } else if (flags != prefs.getInt("last_alert", 0) && nm.areNotificationsEnabled()
                 && (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)) {
-            String msg = (h.lowStorage() ? "Internal storage below 10%. " : "")
+            String msg = (h.lowStorage() ? "Data filesystem free storage below 10%. " : "")
                 + (h.severeThermal() ? "Severe thermal stress reported by Android." : "");
             Intent intent = new Intent(context, MainActivity.class);
             PendingIntent pending = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

@@ -12,15 +12,8 @@ public final class GuardianBrain {
             + ". Battery temperature: " + (Double.isNaN(h.batteryCelsius) ? "unavailable" :
                 String.format(Locale.US, "%.1f degrees Celsius", h.batteryCelsius)) + ".";
     }
-    private static String storage(HealthSnapshot h) {
-        return "Internal storage: " + bytes(h.storageFree) + " available of " + bytes(h.storageTotal)
-            + "." + (h.lowStorage() ? " Less than 10% remains. Review large files in Android storage settings." : "");
-    }
-    private static String memory(HealthSnapshot h) {
-        return "Available RAM: " + bytes(h.memoryFree) + " of " + bytes(h.memoryTotal)
-            + "." + (h.memoryTotal <= 0 ? " Memory pressure is unavailable." : h.lowMemory ?
-                " Android reports memory pressure." : " Android is not reporting low memory.");
-    }
+    private static String storage(HealthSnapshot h) { return CapacityText.storage(h); }
+    private static String memory(HealthSnapshot h) { return CapacityText.memory(h); }
     private static String thermal(HealthSnapshot h) {
         return h.thermalStatus < 0 ? "System thermal status is unavailable on this device."
             : h.severeThermal() ? "Android reports severe or higher thermal stress. Stop demanding tasks and let the phone cool naturally."

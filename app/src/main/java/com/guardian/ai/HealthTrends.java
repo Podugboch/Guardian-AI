@@ -28,10 +28,10 @@ public final class HealthTrends {
                .append("% (net change, not a drain rate; charging may have occurred).");
         else out.append("\nBattery trend: insufficient readings over at least 30 minutes.");
         if (storageFirst >= 0 && storageEnd - storageStart >= 30 * 60_000L)
-            out.append(String.format(Locale.US, "\nFree storage change: %+.2f GB.", (storageLast-storageFirst)/1_000_000_000.0));
+            out.append(String.format(Locale.US, "\nData filesystem free storage change: %+.2f GB.", (storageLast-storageFirst)/1_000_000_000.0));
         else out.append("\nStorage trend: insufficient readings over at least 30 minutes.");
         out.append("\nSevere thermal stress: ").append(hot).append(" of ").append(thermal).append(" valid readings.");
-        out.append("\nMemory pressure: ").append(pressure).append(" of ").append(memory).append(" valid readings.");
+        out.append("\nSystem memory pressure: ").append(pressure).append(" of ").append(memory).append(" valid readings.");
         return out.append("\nSampled observations are not continuous measurements and cannot establish a cause or malware status.").toString();
     }
 }

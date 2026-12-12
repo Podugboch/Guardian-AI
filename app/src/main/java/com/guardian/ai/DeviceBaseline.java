@@ -62,9 +62,9 @@ public final class DeviceBaseline {
 
         StringBuilder out = new StringBuilder("Personal baseline (advisory; usage load is not controlled).");
         compare(out, "Battery temperature", comparable, temperature(current), DeviceBaseline::temperature, 3, true, " C");
-        compare(out, "Free storage", past, 100 * fraction(current.storageFree, current.storageTotal),
+        compare(out, "Data filesystem free storage", past, 100 * fraction(current.storageFree, current.storageTotal),
             h -> 100 * fraction(h.storageFree, h.storageTotal), 5, false, "%");
-        compare(out, "Available memory", comparable, 100 * fraction(current.memoryFree, current.memoryTotal),
+        compare(out, "System-available memory", comparable, 100 * fraction(current.memoryFree, current.memoryTotal),
             h -> 100 * fraction(h.memoryFree, h.memoryTotal), 15, false, "%");
         List<HealthSnapshot> recent = new ArrayList<>();
         for (HealthSnapshot h : past) if (h.timestamp >= current.timestamp - DAY) recent.add(h);

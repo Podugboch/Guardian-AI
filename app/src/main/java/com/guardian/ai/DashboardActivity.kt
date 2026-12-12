@@ -47,7 +47,7 @@ class DashboardActivity : ComponentActivity() {
                                 1 -> "Connected to power"
                                 else -> "Power connection unknown"
                             }
-                            listOf(GuardianBrain().summary(h) + "\n" + power + "\nMeasured: " +
+                            listOf(GuardianBrain().summary(DisplayCapacity.read(app, h)) + "\n" + power + "\nMeasured: " +
                                 DateFormat.getDateTimeInstance().format(Date(h.timestamp)),
                                 HealthHistory.report(app) + "\n\n" + HealthHistory.baseline(app, h),
                                 HealthHistory.maintenanceReport(app), HealthHistory.enabled(app).toString())

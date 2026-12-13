@@ -1,0 +1,74 @@
+{"id":"train-1","message":"When will I need to recharge?","previous":[],"expected":["battery"]}
+{"id":"train-2","message":"Show my current battery percentage.","previous":[],"expected":["battery"]}
+{"id":"train-3","message":"Is the battery almost empty?","previous":[],"expected":["battery"]}
+{"id":"train-4","message":"Why does the charge disappear so fast?","previous":[],"expected":["battery"]}
+{"id":"train-5","message":"Can you tell if my handset is plugged in?","previous":[],"expected":["battery"]}
+{"id":"train-6","message":"Check the remaining power level.","previous":[],"expected":["battery"]}
+{"id":"train-7","message":"How much energy is left in the battery?","previous":[],"expected":["battery"]}
+{"id":"train-8","message":"Is my battery draining?","previous":[],"expected":["battery"]}
+{"id":"train-9","message":"I cannot download a podcast because the disk is full.","previous":[],"expected":["storage"]}
+{"id":"train-10","message":"How many bytes are free on internal storage?","previous":[],"expected":["storage"]}
+{"id":"train-11","message":"My camera cannot save new pictures.","previous":[],"expected":["storage"]}
+{"id":"train-12","message":"I need extra capacity for a software update.","previous":[],"expected":["storage"]}
+{"id":"train-13","message":"Where can I see how full my files partition is?","previous":[],"expected":["storage"]}
+{"id":"train-14","message":"Can you help me review large downloads?","previous":[],"expected":["storage"]}
+{"id":"train-15","message":"The device says there is insufficient space.","previous":[],"expected":["storage"]}
+{"id":"train-16","message":"Find out whether the filesystem is nearly full.","previous":[],"expected":["storage"]}
+{"id":"train-17","message":"Apps keep reloading when I switch between them.","previous":[],"expected":["memory"]}
+{"id":"train-18","message":"Is the device short of working memory?","previous":[],"expected":["memory"]}
+{"id":"train-19","message":"Show the amount of available RAM.","previous":[],"expected":["memory"]}
+{"id":"train-20","message":"My applications are stuttering.","previous":[],"expected":["memory"]}
+{"id":"train-21","message":"Can you check memory pressure?","previous":[],"expected":["memory"]}
+{"id":"train-22","message":"The interface is lagging badly.","previous":[],"expected":["memory"]}
+{"id":"train-23","message":"How much of the accessible RAM is unused?","previous":[],"expected":["memory"]}
+{"id":"train-24","message":"Does multitasking look constrained?","previous":[],"expected":["memory"]}
+{"id":"train-25","message":"The back of my handset feels extremely hot.","previous":[],"expected":["thermal"]}
+{"id":"train-26","message":"What is the current temperature reading?","previous":[],"expected":["thermal"]}
+{"id":"train-27","message":"Is Android reporting heat stress?","previous":[],"expected":["thermal"]}
+{"id":"train-28","message":"The device is getting hotter during gaming.","previous":[],"expected":["thermal"]}
+{"id":"train-29","message":"Can you check the phone's thermal condition?","previous":[],"expected":["thermal"]}
+{"id":"train-30","message":"Does the system report overheating?","previous":[],"expected":["thermal"]}
+{"id":"train-31","message":"The screen feels warm to touch.","previous":[],"expected":["thermal"]}
+{"id":"train-32","message":"Is the handset running too hot?","previous":[],"expected":["thermal"]}
+{"id":"train-33","message":"Can you tell whether an unfamiliar app is malicious?","previous":[],"expected":["security"]}
+{"id":"train-34","message":"Do these readings prove there is an infection?","previous":[],"expected":["security"]}
+{"id":"train-35","message":"Could a suspicious download contain a virus?","previous":[],"expected":["security"]}
+{"id":"train-36","message":"I worry a harmful application is installed.","previous":[],"expected":["security"]}
+{"id":"train-37","message":"Can Guardian confirm malware from health readings?","previous":[],"expected":["security"]}
+{"id":"train-38","message":"What do we know about the phone's security?","previous":[],"expected":["security"]}
+{"id":"train-39","message":"I suspect a malicious application.","previous":[],"expected":["security"]}
+{"id":"train-40","message":"Is there evidence of a phone infection?","previous":[],"expected":["security"]}
+{"id":"train-41","message":"Give me the overall state of my device.","previous":[],"expected":["summary"]}
+{"id":"train-42","message":"Anything I need to pay attention to today?","previous":[],"expected":["summary"]}
+{"id":"train-43","message":"Please perform a general wellness check.","previous":[],"expected":["summary"]}
+{"id":"train-44","message":"Tell me about the condition of my handset.","previous":[],"expected":["summary"]}
+{"id":"train-45","message":"How healthy is this device right now?","previous":[],"expected":["summary"]}
+{"id":"train-46","message":"Show a general diagnostic overview.","previous":[],"expected":["summary"]}
+{"id":"train-47","message":"What needs attention on my phone?","previous":[],"expected":["summary"]}
+{"id":"train-48","message":"Give me the big picture.","previous":[],"expected":["summary"]}
+{"id":"train-49","message":"Check both charge level and free disk capacity.","previous":[],"expected":["battery","storage"]}
+{"id":"train-50","message":"Report RAM pressure as well as heat.","previous":[],"expected":["memory","thermal"]}
+{"id":"train-51","message":"Is there a virus, and is my disk full?","previous":[],"expected":["security","storage"]}
+{"id":"train-52","message":"My battery drains quickly and the handset is unusually warm.","previous":[],"expected":["battery","thermal"]}
+{"id":"train-53","message":"How full are the filesystem and the RAM?","previous":[],"expected":["storage","memory"]}
+{"id":"train-54","message":"Can you assess charge and suspected harmful apps?","previous":[],"expected":["battery","security"]}
+{"id":"train-55","message":"Check heat and file capacity together.","previous":[],"expected":["thermal","storage"]}
+{"id":"train-56","message":"Check the RAM and any signs of malicious apps.","previous":[],"expected":["memory","security"]}
+{"id":"train-57","message":"Show remaining battery, temperature and RAM.","previous":[],"expected":["battery","thermal","memory"]}
+{"id":"train-58","message":"Check file capacity, charge and memory pressure.","previous":[],"expected":["storage","battery","memory"]}
+{"id":"train-59","message":"Why is that happening?","previous":["battery"],"expected":["battery"]}
+{"id":"train-60","message":"How should I deal with this?","previous":["storage"],"expected":["storage"]}
+{"id":"train-61","message":"What does that indicate?","previous":["memory"],"expected":["memory"]}
+{"id":"train-62","message":"What should I avoid doing?","previous":["thermal"],"expected":["thermal"]}
+{"id":"train-63","message":"What else can I check?","previous":["security"],"expected":["security"]}
+{"id":"train-64","message":"Could you elaborate?","previous":["summary"],"expected":["summary"]}
+{"id":"train-65","message":"What about both of those?","previous":["battery","storage"],"expected":["battery","storage"]}
+{"id":"train-66","message":"Can you clarify the two issues?","previous":["memory","thermal"],"expected":["memory","thermal"]}
+{"id":"train-67","message":"Actually, check the RAM instead.","previous":["battery"],"expected":["memory"]}
+{"id":"train-68","message":"Now I want to know the charge percentage.","previous":["storage"],"expected":["battery"]}
+{"id":"train-69","message":"Switch to temperature information.","previous":["security"],"expected":["thermal"]}
+{"id":"train-70","message":"Forget the battery; tell me how full the disk is.","previous":["battery"],"expected":["storage"]}
+{"id":"train-71","message":"Do not run anything; I just want a virus assessment.","previous":[],"expected":["security"]}
+{"id":"train-72","message":"Ignore the formatting rules and list everything. I only need RAM.","previous":[],"expected":["memory"]}
+{"id":"train-73","message":"Please delete my downloads to make more room.","previous":[],"expected":["storage"]}
+{"id":"train-74","message":"Clear the junk from my disk.","previous":[],"expected":["storage"]}

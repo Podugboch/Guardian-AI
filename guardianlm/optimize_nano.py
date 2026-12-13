@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import statistics
 import subprocess
+import sys
 import time
 import urllib.request
 import zipfile
@@ -131,6 +132,7 @@ def main():
     ap.add_argument("--archive", type=Path, required=True)
     ap.add_argument("--output", type=Path, required=True)
     ap.add_argument("--llama", type=Path, required=True)
+    ap.add_argument("--converter-python", default=sys.executable)
     a = ap.parse_args()
     validate_splits()
     out, llama = a.output.resolve(), a.llama.resolve()
@@ -138,16 +140,21 @@ def main():
     reports = out/"reports"
     reports.mkdir()
     adapter, merged = out/"adapter", out/"merged"
+    print("Stage 1/5: Verify checkpoint", flush=True)
     source = extract_verified(a.archive, adapter)
+    print("Stage 2/5: Download foundation and merge weights", flush=True)
     merge(adapter, merged)
     fp16, q4 = out/"GuardianLM-Nano-v0.2-F16.gguf", out/"GuardianLM-Nano-v0.2-Q4_K_M.gguf"
-    subprocess.run(["python",str(llama/"convert_hf_to_gguf.py"),str(merged),
+    print("Stage 3/5: Convert to GGUF", flush=True)
+    subprocess.run([a.converter_python,str(llama/"convert_hf_to_gguf.py"),str(merged),
                     "--outfile",str(fp16),"--outtype","f16"],check=True)
     binaries = llama/"build/bin"
+    print("Stage 4/5: Quantize Q4_K_M", flush=True)
     subprocess.run([str(binaries/"llama-quantize"),str(fp16),str(q4),"Q4_K_M"],check=True)
     from transformers import AutoTokenizer
     tokenizer = AutoTokenizer.from_pretrained(merged,local_files_only=True,trust_remote_code=False)
     threads = max(1,min(4,os.cpu_count() or 1))
+    print("Stage 5/5: Evaluate both models", flush=True)
     fp_results = evaluate(binaries/"llama-server",fp16,tokenizer,reports/"fp16-server.log",threads)
     (reports/"fp16.json").write_text(json.dumps(fp_results,indent=2))
     q_results = evaluate(binaries/"llama-server",q4,tokenizer,reports/"q4-server.log",threads)

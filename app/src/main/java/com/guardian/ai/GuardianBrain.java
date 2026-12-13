@@ -43,11 +43,13 @@ public final class GuardianBrain {
         String q = message.toLowerCase(Locale.ROOT);
         boolean followup = q.matches("(?s).*\\b(why|help|what can i do|tell me more|fix)\\b.*");
         if ((followup || TopicPolicy.asksAction(message)) && (all || topics.contains("storage")))
-            answers.add("I have not deleted anything. You can use Open Android storage settings to review downloads and unused apps, then refresh so I can measure the change.");
+            answers.add("I have not deleted anything. Tap Resolve storage issue to start a guided review. I will measure available space before opening Android storage settings with your approval, then measure again when you return. You choose what to remove.");
         if (followup && (all || topics.contains("battery")))
             answers.add("Check Android battery usage; I cannot attribute drain to individual apps yet.");
         if (followup && (all || topics.contains("memory")))
             answers.add("Review active workloads. These readings alone cannot establish the cause of slowness.");
+        if ((all || topics.contains("storage")) && h.lowStorage() && !(followup || TopicPolicy.asksAction(message)))
+            answers.add("Storage is low. Tap Resolve storage issue for a guided review and a before-and-after measurement.");
         if (TopicPolicy.asksAction(message) && !(all || topics.contains("storage")))
             answers.add("I have not changed any device settings or performed a repair.");
         return String.join("\n", answers);

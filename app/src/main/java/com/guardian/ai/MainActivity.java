@@ -100,9 +100,9 @@ public final class MainActivity extends Activity {
         });
         button(page, "Health dashboard", v -> startActivity(new Intent(this, DashboardActivity.class)));
         button(page, "Health history & privacy", v -> HistoryPanel.show(this));
-        button(page, "Open Android storage settings", v -> {
-            try { startActivity(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)); }
-            catch (android.content.ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+        button(page, "Resolve storage issue", v -> {
+            stopVoice();
+            startActivity(new Intent(this, StorageRecoveryActivity.class));
         });
         voiceStatus = new TextView(this);
         voiceStatus.setText("Voice off. Speech provider may process audio remotely.");

@@ -45,7 +45,9 @@ public final class GuardianBrain {
         if ((followup || TopicPolicy.asksAction(message)) && (all || topics.contains("storage")))
             answers.add("I have not deleted anything. Tap Resolve storage issue to start a guided review. I will measure available space before opening Android storage settings with your approval, then measure again when you return. You choose what to remove.");
         if (followup && (all || topics.contains("battery")))
-            answers.add("Check Android battery usage; I cannot attribute drain to individual apps yet.");
+            answers.add("Tap Review battery usage to see Android’s battery information. Compare usage over a longer period; I cannot attribute drain to individual apps yet.");
+        if ((all || topics.contains("thermal")) && h.severeThermal())
+            answers.add("Pause intensive tasks and charging if practical, move the phone away from heat, and let it cool naturally. If it remains unusually hot, stop using it and seek device support.");
         if (followup && (all || topics.contains("memory")))
             answers.add("Review active workloads. These readings alone cannot establish the cause of slowness.");
         if ((all || topics.contains("storage")) && h.lowStorage() && !(followup || TopicPolicy.asksAction(message)))

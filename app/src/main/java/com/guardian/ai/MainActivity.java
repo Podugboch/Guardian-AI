@@ -104,6 +104,18 @@ public final class MainActivity extends Activity {
             stopVoice();
             startActivity(new Intent(this, StorageRecoveryActivity.class));
         });
+        button(page, "Review battery usage", v -> {
+            stopVoice();
+            new android.app.AlertDialog.Builder(this).setTitle("Review battery usage?")
+                .setMessage("Open Android battery usage information to review high consumption. Guardian will not alter settings or claim to have fixed battery drain from a single reading.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Open battery usage", (d,w) -> {
+                    try { startActivity(new Intent(Intent.ACTION_POWER_USAGE_SUMMARY)); }
+                    catch (RuntimeException e) {
+                        android.widget.Toast.makeText(this, "Battery usage screen unavailable. Use Android Settings > Battery.", android.widget.Toast.LENGTH_LONG).show();
+                    }
+                }).show();
+        });
         voiceStatus = new TextView(this);
         voiceStatus.setText("Voice off. Speech provider may process audio remotely.");
         page.addView(voiceStatus);

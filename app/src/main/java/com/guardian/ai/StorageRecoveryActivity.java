@@ -18,7 +18,11 @@ public final class StorageRecoveryActivity extends Activity {
     private long startedElapsed;
     private boolean settingsOpened, leftScreen, returned;
     private TextView status;
-    private Button open, verify;
+    private Button open, verify, save;
+    private HealthSnapshot measuredBefore, measuredAfter;
+    private long historyGeneration;
+    private String reviewId;
+    private int screenGeneration;
     private String lastReport = "";
 
     @Override public void onCreate(Bundle saved) {
@@ -43,6 +47,7 @@ public final class StorageRecoveryActivity extends Activity {
         status = new TextView(this); status.setTextSize(17); page.addView(status);
         open = add(page, "Review storage with approval", v -> confirmReview());
         verify = add(page, "Measure result", v -> measure());
+        save = add(page, "Save measured result locally", v -> saveResult());
         add(page, "Start new review", v -> reset());
         add(page, "Back to Guardian", v -> finish());
         // Do not persist an active authorization across process death or configuration change.
@@ -57,6 +62,8 @@ public final class StorageRecoveryActivity extends Activity {
         catch (RuntimeException e) { return null; }
     }
     private void reset() {
+        screenGeneration++;
+        measuredBefore = null; measuredAfter = null; reviewId = null; save.setEnabled(false);
         before = null; settingsOpened = false; leftScreen = false; returned = false;
         startedElapsed = 0; lastReport = "";
         HealthSnapshot h = read();
@@ -81,6 +88,10 @@ public final class StorageRecoveryActivity extends Activity {
         if (!StorageRecovery.fresh(h, System.currentTimeMillis())) {
             status.setText("A reliable starting measurement is unavailable. Start a new review."); return;
         }
+        screenGeneration++;
+        measuredBefore = null; measuredAfter = null; save.setEnabled(false);
+        reviewId = java.util.UUID.randomUUID().toString();
+        historyGeneration = HealthHistory.generation(this);
         before = h; startedElapsed = SystemClock.elapsedRealtime();
         settingsOpened = true; leftScreen = false; returned = false;
         open.setEnabled(false); verify.setEnabled(false);
@@ -113,10 +124,38 @@ public final class StorageRecoveryActivity extends Activity {
         if (elapsed < 0 || elapsed > StorageRecovery.MAX_AGE_MS) {
             lastReport = "Review expired. Start a new review. No repair is verified.";
         } else {
-            lastReport = StorageRecovery.compare(before, after, System.currentTimeMillis()).report();
+            StorageRecovery.Result result = StorageRecovery.compare(before, after, System.currentTimeMillis());
+            lastReport = result.report();
+            if (result.outcome != StorageRecovery.Outcome.UNKNOWN && HealthHistory.enabled(this)
+                    && historyGeneration == HealthHistory.generation(this)) {
+                measuredBefore = before; measuredAfter = after;
+                save.setEnabled(true);
+                lastReport += "\nYou may explicitly save this measurement to your local history.";
+            } else if (result.outcome != StorageRecovery.Outcome.UNKNOWN) {
+                lastReport += "\nHistory is off or changed during the review. This result will not be saved.";
+            }
         }
         status.setText(lastReport);
         before = null; settingsOpened = false; returned = false;
         verify.setEnabled(false); open.setEnabled(true);
+    }
+    private void saveResult() {
+        if (measuredBefore == null || measuredAfter == null || reviewId == null || !save.isEnabled()) return;
+        final HealthSnapshot first = measuredBefore, last = measuredAfter;
+        final String id = reviewId;
+        final long generation = historyGeneration;
+        final int screen = screenGeneration;
+        final android.content.Context app = getApplicationContext();
+        save.setEnabled(false);
+        HealthHistory.IO.execute(() -> {
+            boolean saved;
+            try { saved = HealthHistory.saveMeasuredReview(app, generation, id, first, last); }
+            catch (RuntimeException e) { saved = false; }
+            final boolean ok = saved;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || screen != screenGeneration) return;
+                status.setText(lastReport + (ok ? "\nSaved locally." : "\nNot saved: history changed, review expired, or storage unavailable."));
+            });
+        });
     }
 }

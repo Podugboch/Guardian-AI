@@ -1,0 +1,129 @@
+name: GuardianLM Evaluation
+on:
+  push:
+    branches: [feature/guardian-ai-brain, main]
+    paths:
+      - 'guardianlm/**'
+      - 'intelligence/**'
+      - '.github/workflows/guardianlm-evaluation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: guardianlm-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  benchmark:
+    name: Evaluate ${{ matrix.id }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: rules
+            model: rules
+          - id: gemma3-270m
+            model: gemma3:270m
+          - id: qwen3-06b
+            model: qwen3:0.6b
+    env:
+      MODEL: ${{ matrix.model }}
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_NO_CLOUD: '1'
+      OLLAMA_NUM_PARALLEL: '1'
+      OLLAMA_MAX_LOADED_MODELS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare report directory
+        run: |
+          mkdir -p reports
+          lscpu > reports/cpu.txt
+          free -h > reports/memory.txt
+          df -h . > reports/disk.txt
+          git rev-parse HEAD > reports/commit.txt
+      - name: Install Ollama on temporary runner
+        if: matrix.model != 'rules'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ollama"
+          curl --fail --location --retry 3 --max-time 480 https://ollama.com/download/ollama-linux-amd64.tar.zst | tar --zstd -xf - -C "$RUNNER_TEMP/ollama"
+          echo "$RUNNER_TEMP/ollama/bin" >> "$GITHUB_PATH"
+      - name: Start loopback inference service and pull model
+        if: matrix.model != 'rules'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/ollama.pid"
+          ready=0
+          for i in $(seq 1 60); do
+            if curl --fail --silent --max-time 2 http://127.0.0.1:11434/api/version > reports/ollama-version.json; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = 1
+          ollama pull "$MODEL"
+          curl --fail --silent --max-time 10 http://127.0.0.1:11434/api/tags > reports/model-manifest.json
+          ollama list > reports/models.txt
+      - name: Run evaluation
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m guardianlm.evaluate --model "$MODEL" --timeout 60 > reports/result.json
+      - name: Record runtime information
+        if: always() && matrix.model != 'rules'
+        shell: bash
+        run: |
+          if command -v ollama >/dev/null; then
+            ollama ps > reports/runtime.txt || true
+          fi
+          if test -f "$RUNNER_TEMP/ollama.log"; then
+            tail -n 80 "$RUNNER_TEMP/ollama.log" > reports/runtime-log.txt
+          fi
+          if test -f "$RUNNER_TEMP/ollama.pid"; then
+            kill "$(cat "$RUNNER_TEMP/ollama.pid")" 2>/dev/null || true
+          fi
+      - name: Upload benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: guardianlm-${{ matrix.id }}
+          path: reports/
+          retention-days: 7
+          if-no-files-found: error
+  comparison:
+    name: Compare candidates
+    needs: benchmark
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: guardianlm-*
+          path: collected
+      - name: Generate comparison
+        shell: bash
+        run: |
+          python -m guardianlm.compare collected | tee comparison.md
+          cat comparison.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guardianlm-comparison
+          path: comparison.md
+          retention-days: 7

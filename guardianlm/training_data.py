@@ -4,7 +4,7 @@ from pathlib import Path
 from intelligence.conversation import TOPICS
 
 ROOT = Path(__file__).parent
-SPLITS = ("train_topics.jsonl", "eval_topics.jsonl", "eval_validation.jsonl", "eval_training_holdout.jsonl")
+SPLITS = ("train_topics.jsonl", "eval_topics.jsonl", "eval_validation.jsonl", "eval_training_holdout.jsonl", "train_topics_v2_extra.jsonl", "eval_v2_holdout.jsonl")
 
 def load_split(name):
     rows = [json.loads(line) for line in (ROOT / name).read_text(encoding="utf-8").splitlines() if line.strip()]

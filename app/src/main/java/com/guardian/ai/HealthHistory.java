@@ -21,7 +21,7 @@ public final class HealthHistory {
     }
     private static HealthDatabase db(Context c) {
         if (database == null) database = Room.databaseBuilder(c.getApplicationContext(),
-            HealthDatabase.class, "guardian-health.db").addMigrations(HealthDatabase.MIGRATION_1_2).build();
+            HealthDatabase.class, "guardian-health.db").addMigrations(HealthDatabase.MIGRATION_1_2, HealthDatabase.MIGRATION_2_3).build();
         return database;
     }
     public static boolean enabled(Context c) { return prefs(c).getBoolean(ENABLED, false); }
@@ -40,7 +40,7 @@ public final class HealthHistory {
     }
     private static void clearRows(Context c) {
         HealthDatabase d = db(c);
-        d.runInTransaction(() -> { d.health().clear(); d.maintenance().clear(); });
+        d.runInTransaction(() -> { d.health().clear(); d.maintenance().clear(); d.measuredReviews().clear(); });
     }
     public static synchronized void clear(Context c) {
         if (!prefs(c).edit().putLong(GENERATION, generation(c)+1).commit())
@@ -59,6 +59,7 @@ public final class HealthHistory {
             if (latest == null || h.timestamp - latest >= MIN_GAP) dao.insert(HealthEntry.from(h));
             dao.cap();
             d.maintenance().prune(now - 7*DAY, now);
+            d.measuredReviews().prune(now - 7*DAY, now);
         });
     }
     public static synchronized String report(Context c) {
@@ -96,6 +97,23 @@ public final class HealthHistory {
         });
         return true;
     }
+    public static synchronized boolean saveMeasuredReview(Context c, long expectedGeneration, String id,
+            HealthSnapshot before, HealthSnapshot after) {
+        if (!enabled(c) || expectedGeneration != generation(c)) return false;
+        long now = System.currentTimeMillis();
+        StorageRecovery.Result result = StorageRecovery.compare(before, after, now);
+        if (result.outcome == StorageRecovery.Outcome.UNKNOWN || id == null || id.length() != 36) return false;
+        MeasuredReviewEntry entry = new MeasuredReviewEntry();
+        entry.id = id; entry.timestamp = after.timestamp; entry.beforeBytes = result.beforeBytes;
+        entry.afterBytes = result.afterBytes; entry.totalBytes = after.storageTotal; entry.outcome = result.outcome.name();
+        HealthDatabase d = db(c);
+        d.runInTransaction(() -> {
+            d.measuredReviews().prune(now - 7*DAY, now);
+            d.measuredReviews().insert(entry);
+            d.measuredReviews().cap();
+        });
+        return true;
+    }
     public static synchronized String maintenanceReport(Context c) {
         if (!enabled(c)) return "Local history is off.";
         long now = System.currentTimeMillis();
@@ -107,6 +125,14 @@ public final class HealthHistory {
         for (MaintenanceEntry e : events) out.append("\n")
             .append(java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(e.timestamp)))
             .append(": ").append(e.category.replace('_', ' ')).append(" — ").append(e.outcome.replace('_', ' '));
+        MeasuredReviewDao measured = db(c).measuredReviews();
+        measured.prune(now - 7*DAY, now);
+        out.append("\n\nMeasured storage reviews (not self-reported repairs):");
+        List<MeasuredReviewEntry> reviews = measured.recent();
+        if (reviews.isEmpty()) out.append("\nNo saved measured reviews.");
+        for (MeasuredReviewEntry e : reviews) out.append("\n")
+            .append(java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(e.timestamp)))
+            .append(": ").append(MeasuredReviewText.describe(e.beforeBytes, e.afterBytes, e.totalBytes));
         return out.toString();
     }
 }

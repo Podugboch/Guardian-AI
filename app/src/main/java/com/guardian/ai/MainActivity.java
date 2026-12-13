@@ -40,6 +40,12 @@ public final class MainActivity extends Activity {
     private final android.os.Handler voiceHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final java.util.concurrent.ExecutorService displayIo = java.util.concurrent.Executors.newSingleThreadExecutor();
     private HealthSnapshot displayed;
+    private CloudConversation cloud;
+    private boolean conversationBusy;
+    private int conversationGeneration;
+    private final java.util.concurrent.ExecutorService conversationIo = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private Button connectionButton;
+    private TextView answerMode;
     private SharedPreferences prefs;
     private static final int MIC = 10, NOTIFICATIONS = 11;
 
@@ -60,7 +66,7 @@ public final class MainActivity extends Activity {
         }
         setContentView(page);
         TextView title = new TextView(this);
-        title.setText("GUARDIAN • " + BuildConfig.VERSION_NAME); title.setTextSize(28); title.setTextColor(Color.rgb(20, 50, 80));
+        title.setText("GUARDIAN"); title.setTextSize(28); title.setTextColor(Color.rgb(20, 50, 80));
         page.addView(title);
         health = new TextView(this); health.setTextSize(15); page.addView(health);
         LinearLayout healthActions = new LinearLayout(this);
@@ -70,10 +76,13 @@ public final class MainActivity extends Activity {
         refreshButton.setOnClickListener(v -> refresh());
         healthActions.addView(refreshButton, new LinearLayout.LayoutParams(0, -2, 1));
         Button details = new Button(this); details.setText("Details");
-        details.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle("Device health measurements")
+        details.setOnClickListener(v -> new android.app.AlertDialog.Builder(this).setTitle("Device health measurements • v" + BuildConfig.VERSION_NAME)
             .setMessage(displayed == null ? "Reading device..." : brain.summary(displayed))
             .setPositiveButton("Close", null).show());
         healthActions.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+        connectionButton = new Button(this); connectionButton.setText("AI connection");
+        connectionButton.setOnClickListener(v -> configureConnection());
+        healthActions.addView(connectionButton, new LinearLayout.LayoutParams(0, -2, 1));
         Switch background = new Switch(this); background.setText("Periodic background health checks");
         background.setChecked(prefs.getBoolean("enabled", false)); page.addView(background);
         background.setOnCheckedChangeListener((b, enabled) -> {
@@ -91,9 +100,21 @@ public final class MainActivity extends Activity {
         });
         button(page, "Health dashboard", v -> startActivity(new Intent(this, DashboardActivity.class)));
         button(page, "Health history & privacy", v -> HistoryPanel.show(this));
-        button(page, "Open Android storage settings", v -> {
-            try { startActivity(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)); }
-            catch (android.content.ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+        button(page, "Resolve storage issue", v -> {
+            stopVoice();
+            startActivity(new Intent(this, StorageRecoveryActivity.class));
+        });
+        button(page, "Review battery usage", v -> {
+            stopVoice();
+            new android.app.AlertDialog.Builder(this).setTitle("Review battery usage?")
+                .setMessage("Open Android battery usage information to review high consumption. Guardian will not alter settings or claim to have fixed battery drain from a single reading.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Open battery usage", (d,w) -> {
+                    try { startActivity(new Intent(Intent.ACTION_POWER_USAGE_SUMMARY)); }
+                    catch (RuntimeException e) {
+                        android.widget.Toast.makeText(this, "Battery usage screen unavailable. Use Android Settings > Battery.", android.widget.Toast.LENGTH_LONG).show();
+                    }
+                }).show();
         });
         voiceStatus = new TextView(this);
         voiceStatus.setText("Voice off. Speech provider may process audio remotely.");
@@ -104,6 +125,8 @@ public final class MainActivity extends Activity {
                 requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC);
             else startVoice();
         });
+        answerMode = new TextView(this); answerMode.setText("Local diagnostic mode");
+        page.addView(answerMode);
         scroll = new ScrollView(this);
         chat = new TextView(this); chat.setTextSize(16); chat.setText("Guardian: Ask me about your phone's current health.\n");
         chat.setTextIsSelectable(true);
@@ -111,6 +134,7 @@ public final class MainActivity extends Activity {
         input = new EditText(this); input.setHint("Ask about your phone"); input.setSingleLine(false);
         page.addView(input);
         button(page, "Send", v -> {
+            if (conversationBusy) { android.widget.Toast.makeText(this, "Guardian is answering.", android.widget.Toast.LENGTH_SHORT).show(); return; }
             String message = input.getText().toString().trim();
             if (!message.isEmpty()) {
                 stopVoice();
@@ -141,6 +165,48 @@ public final class MainActivity extends Activity {
     private Button button(LinearLayout page, String label, View.OnClickListener listener) {
         Button b = new Button(this); b.setText(label); b.setOnClickListener(listener); page.addView(b); return b;
     }
+    private void configureConnection() {
+        stopVoice();
+        if (cloud != null) {
+            disconnectCloud();
+            return;
+        }
+        LinearLayout fields = new LinearLayout(this);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int)(16 * getResources().getDisplayMetrics().density);
+        fields.setPadding(pad, 0, pad, 0);
+        TextView disclosure = new TextView(this);
+        disclosure.setText("Developer test connection. Enabling sends your typed questions or voice transcripts, current device readings and recent topic labels to the HTTPS backend you enter. Optional model processing sends question text and topic labels to its configured provider. No audio, personal files or history database is sent by this connection. Avoid sensitive text. Disconnects when leaving this screen. Basic diagnostics work offline.");
+        fields.addView(disclosure);
+        EditText endpoint = new EditText(this); endpoint.setHint("https://your-server/v1/converse");
+        endpoint.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        fields.addView(endpoint);
+        EditText key = new EditText(this); key.setHint("Development session token");
+        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        fields.addView(key);
+        CheckBox model = new CheckBox(this); model.setText("Allow experimental model processing of questions");
+        fields.addView(model);
+        new android.app.AlertDialog.Builder(this).setTitle("Optional AI test session").setView(fields)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Enable for this screen", (d,w) -> {
+                try {
+                    cloud = new CloudConversation(endpoint.getText().toString(), key.getText().toString(), model.isChecked());
+                    connectionButton.setText("Disconnect AI");
+                    answerMode.setText("Backend configured; not connected until next question");
+                    brain.clearContext();
+                } catch (Exception e) {
+                    android.widget.Toast.makeText(this, "Enter a valid HTTPS endpoint and development token.", android.widget.Toast.LENGTH_LONG).show();
+                } finally { key.setText(""); }
+            }).show();
+    }
+    private void disconnectCloud() {
+        conversationGeneration++;
+        conversationBusy = false;
+        if (cloud != null) { cloud.close(); cloud = null; }
+        brain.clearContext();
+        if (connectionButton != null) connectionButton.setText("AI connection");
+        if (answerMode != null) answerMode.setText("Local diagnostic mode");
+    }
     private void schedule() { HealthSchedule.start(this); }
     private void refresh() {
         final int sequence = ++refreshSequence;
@@ -169,6 +235,7 @@ public final class MainActivity extends Activity {
             + "\nLast background check: " + (last == 0 ? "none" : DateFormat.getDateTimeInstance().format(new Date(last))));
     }
     private void reply(String message, boolean spoken) {
+        if (conversationBusy) return;
         HealthSnapshot h = DeviceMonitor.read(this);
         String question = message.toLowerCase(Locale.ROOT);
         boolean maintenance = question.matches("(?s).*\\b(maintenance|feedback)\\b.*");
@@ -189,12 +256,28 @@ public final class MainActivity extends Activity {
             return;
         }
         final int current = session;
+        final int generation = conversationGeneration;
+        final CloudConversation connection = foreground ? cloud : null;
+        final java.util.List<String> previous = brain.context();
+        conversationBusy = true;
+        if (connection != null) answerMode.setText("Requesting diagnostic topics…");
         Context app = getApplicationContext();
-        displayIo.execute(() -> {
+        conversationIo.execute(() -> {
             HealthSnapshot enriched = DisplayCapacity.read(app, h);
+            CloudConversation.Result remote = null;
+            if (connection != null) {
+                try { remote = connection.ask(message, enriched, previous); }
+                catch (Exception ignored) { /* No credentials or user content are logged. */ }
+            }
+            final CloudConversation.Result result = remote;
             runOnUiThread(() -> {
-                if (!isFinishing() && !isDestroyed() && (!spoken || (voiceActive && foreground && current == session)))
-                    deliverReply(message, brain.answer(message, enriched), spoken);
+                if (generation != conversationGeneration || isFinishing() || isDestroyed()) return;
+                conversationBusy = false;
+                if (!foreground || (spoken && (!voiceActive || current != session))) return;
+                answerMode.setText(result == null ? (connection == null ? "Local diagnostic mode" : "AI backend unavailable — local diagnostics") :
+                    ("model_routed".equals(result.mode) ? "AI-assisted topic selection • local evidence" : "Backend diagnostic routing • local evidence"));
+                HealthSnapshot fresh = System.currentTimeMillis() - enriched.timestamp > 300000 ? DeviceMonitor.read(this) : enriched;
+                deliverReply(message, brain.answerWithTopics(message, fresh, result == null ? null : result.topics), spoken);
             });
         });
     }
@@ -210,7 +293,7 @@ public final class MainActivity extends Activity {
         }
     }
     private void startVoice() {
-        if (!foreground) return;
+        if (!foreground || conversationBusy) return;
         if (!ttsReady) { voiceStatus.setText("Voice output is not ready or is unavailable."); return; }
         try {
             if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this))
@@ -281,6 +364,6 @@ public final class MainActivity extends Activity {
         }
     }
     @Override protected void onResume() { super.onResume(); foreground = true; refresh(); }
-    @Override protected void onPause() { foreground = false; stopVoice(); super.onPause(); }
-    @Override protected void onDestroy() { stopVoice(); displayIo.shutdownNow(); if (tts != null) { tts.shutdown(); tts = null; } super.onDestroy(); }
+    @Override protected void onPause() { foreground = false; stopVoice(); disconnectCloud(); super.onPause(); }
+    @Override protected void onDestroy() { stopVoice(); disconnectCloud(); conversationIo.shutdownNow(); displayIo.shutdownNow(); if (tts != null) { tts.shutdown(); tts = null; } super.onDestroy(); }
 }

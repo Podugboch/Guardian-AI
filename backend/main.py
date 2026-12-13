@@ -8,6 +8,7 @@ from fastapi import FastAPI, Header, HTTPException
 from intelligence.diagnostics import Telemetry, diagnose
 from intelligence.conversation import respond, TOPICS
 from intelligence.model_planner import OpenAICompatiblePlanner
+from intelligence.ollama_planner import OllamaPlanner
 
 app = FastAPI(title="Guardian diagnostics", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -53,7 +54,12 @@ def converse(payload: dict, authorization: str | None = Header(default=None)):
     planner = None
     if consent:
         try:
-            planner = OpenAICompatiblePlanner()
+            provider = os.environ.get("GUARDIAN_MODEL_PROVIDER", "disabled")
+            if provider == "ollama":
+                planner = OllamaPlanner(os.environ.get("GUARDIAN_OLLAMA_MODEL", "gemma3:270m"), timeout=8)
+            elif provider == "openai_compatible":
+                planner = OpenAICompatiblePlanner()
+            # Unknown provider: local rules, never silently switch to cloud.
         except (KeyError, ValueError):
             pass
     return respond(message, telemetry, time.time_ns() // 1_000_000, tuple(previous), planner)

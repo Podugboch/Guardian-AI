@@ -18,7 +18,7 @@ public final class HistoryPanel {
                 boolean enabled = HealthHistory.enabled(app);
                 new AlertDialog.Builder(activity).setTitle("Health history & privacy")
                     .setMessage(summary + "\n\nHistory is " + (enabled ? "on" : "off") +
-                        ". Saved locally, up to 7 days and 1000 readings, pruned on access. No upload. Turning off clears saved readings and maintenance feedback.")
+                        ". Saved locally, up to 7 days and 1000 readings, pruned on access. No upload. Measured storage reviews are saved only when you tap Save measured result. Turning off or clearing history removes readings, feedback and measured reviews.")
                     .setPositiveButton(enabled ? "Turn off & erase" : "Enable history", (d,w) ->
                         change(activity, app, () -> HealthHistory.setEnabled(app, !enabled)))
                     .setNeutralButton("Clear history", (d,w) -> new AlertDialog.Builder(activity)

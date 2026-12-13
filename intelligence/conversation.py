@@ -2,6 +2,7 @@
 import re
 from typing import Protocol
 from intelligence.diagnostics import Telemetry, diagnose
+from intelligence.device_tools import evidence_for
 
 TOPICS = ("battery", "storage", "memory", "thermal", "security", "summary")
 PATTERNS = {
@@ -32,7 +33,7 @@ def respond(message: str, telemetry: Telemetry, now_ms: int,
     assessment = diagnose(telemetry, now_ms)
     if assessment["status"] == "stale":
         return {"reply": assessment["summary"], "topics": [], "mode": "local",
-                "assessment": assessment, "suggested_actions": []}
+                "assessment": assessment, "suggested_actions": [], "evidence": {}}
     topics = local_topics(message, previous)
     mode = "local"
     if planner is not None:
@@ -64,4 +65,4 @@ def respond(message: str, telemetry: Telemetry, now_ms: int,
         reply += " " + " ".join(f["recommendation"] for f in findings)
     # No automatic device actions. These are human-readable suggestions only.
     return {"reply": reply, "topics": topics, "mode": mode, "assessment": assessment,
-            "suggested_actions": []}
+            "suggested_actions": [], "evidence": {k: evidence_for(k, t) for k in visible}}

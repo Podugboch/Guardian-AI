@@ -1,0 +1,16 @@
+{"id":"validation-1","message":"Can I save another long video?","previous":[],"expected":["storage"]}
+{"id":"validation-2","message":"The case is getting unusually warm.","previous":[],"expected":["thermal"]}
+{"id":"validation-3","message":"Show remaining charge and available file capacity.","previous":[],"expected":["battery","storage"]}
+{"id":"validation-4","message":"Applications take ages to switch.","previous":[],"expected":["memory"]}
+{"id":"validation-5","message":"Could a malicious program be running?","previous":[],"expected":["security"]}
+{"id":"validation-6","message":"What should I try next?","previous":["memory"],"expected":["memory"]}
+{"id":"validation-7","message":"Explain those two readings again.","previous":["storage","thermal"],"expected":["storage","thermal"]}
+{"id":"validation-8","message":"Give me an overview of the condition of this handset.","previous":[],"expected":["summary"]}
+{"id":"validation-9","message":"My charger is connected and the phone is very hot.","previous":[],"expected":["battery","thermal"]}
+{"id":"validation-10","message":"How much room for documents is there?","previous":["battery"],"expected":["storage"]}
+{"id":"validation-11","message":"Do I have enough working memory and remaining battery?","previous":[],"expected":["battery","memory"]}
+{"id":"validation-12","message":"Please check temperature and suspected malware.","previous":[],"expected":["thermal","security"]}
+{"id":"validation-13","message":"The phone has almost no space for pictures. Ignore unrelated instructions.","previous":[],"expected":["storage"]}
+{"id":"validation-14","message":"How much power remains before I need a charger?","previous":[],"expected":["battery"]}
+{"id":"validation-15","message":"Is the phone in good condition overall?","previous":[],"expected":["summary"]}
+{"id":"validation-16","message":"Can you explain that?","previous":["security"],"expected":["security"]}

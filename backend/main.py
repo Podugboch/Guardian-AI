@@ -54,7 +54,7 @@ def converse(payload: dict, authorization: str | None = Header(default=None)):
     planner = None
     if consent:
         try:
-            provider = os.environ.get("GUARDIAN_MODEL_PROVIDER", "ollama")
+            provider = os.environ.get("GUARDIAN_MODEL_PROVIDER", "disabled")
             if provider == "ollama":
                 planner = OllamaPlanner(os.environ.get("GUARDIAN_OLLAMA_MODEL", "gemma3:270m"), timeout=8)
             elif provider == "openai_compatible":

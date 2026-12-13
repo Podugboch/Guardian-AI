@@ -8,6 +8,12 @@ class OllamaApiTests(unittest.TestCase):
         fixture = ConversationApiTests()
         fixture.setUp()
         self.client, self.payload, self.headers = fixture.client, fixture.payload, fixture.headers
+    def test_model_disabled_by_default(self):
+        with patch.dict(os.environ, {"GUARDIAN_DEV_TOKEN": TOKEN}, clear=True), patch("backend.main.OllamaPlanner") as planner:
+            r = self.client.post("/v1/converse", json={**self.payload, "allow_model": True}, headers=self.headers)
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.json()["mode"], "local")
+            planner.assert_not_called()
     def test_opt_in_local_provider(self):
         env = {"GUARDIAN_DEV_TOKEN": TOKEN, "GUARDIAN_MODEL_PROVIDER": "ollama"}
         with patch.dict(os.environ, env), patch("backend.main.OllamaPlanner") as planner, patch("backend.main.OpenAICompatiblePlanner") as external:

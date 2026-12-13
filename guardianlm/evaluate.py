@@ -34,12 +34,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=("rules", *MODELS), default="gemma3:270m")
     parser.add_argument("--timeout", type=float, default=30)
+    parser.add_argument("--dataset", choices=("seed", "validation"), default="seed")
     args = parser.parse_args()
     if not 0 < args.timeout <= 120:
         parser.error("timeout must be between 0 and 120 seconds")
-    path = Path(__file__).with_name("eval_topics.jsonl")
+    path = Path(__file__).with_name("eval_topics.jsonl" if args.dataset == "seed" else "eval_validation.jsonl")
     cases = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     report = run(args.model, cases, args.timeout)
+    report["dataset"] = args.dataset
     print(json.dumps(report, indent=2))
     return 1 if report["errors"] else 0
 

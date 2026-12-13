@@ -5,14 +5,14 @@ from pathlib import Path
 
 CANDIDATES = {"rules": "rules", "gemma3-270m": "gemma3:270m", "qwen3-06b": "qwen3:0.6b"}
 
-def summarize(root: Path) -> str:
+def summarize(root: Path, filename: str = "result.json") -> str:
     lines = ["# GuardianLM smoke benchmark", "",
              "| Candidate | Cases | Exact match | Errors | Median latency | First request | Over 8s |",
              "|---|---:|---:|---:|---:|---:|---:|"]
     missing = []
     for folder, model in CANDIDATES.items():
         try:
-            data = json.loads((root / ("guardianlm-" + folder) / "result.json").read_text())
+            data = json.loads((root / ("guardianlm-" + folder) / filename).read_text())
             if data["model"] != model or data["cases"] <= 0:
                 raise ValueError("invalid report")
             lines.append(f"| {model} | {data['cases']} | {data['exact_match']:.1%} | {data['errors']} | "
@@ -30,8 +30,9 @@ def summarize(root: Path) -> str:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--validation", action="store_true")
     args = parser.parse_args()
-    print(summarize(args.directory))
+    print(summarize(args.directory, "validation.json" if args.validation else "result.json"))
 
 if __name__ == "__main__":
     main()

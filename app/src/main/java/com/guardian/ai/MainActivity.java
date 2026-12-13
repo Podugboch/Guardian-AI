@@ -125,7 +125,7 @@ public final class MainActivity extends Activity {
                 requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC);
             else startVoice();
         });
-        answerMode = new TextView(this); answerMode.setText("Offline device intelligence");
+        answerMode = new TextView(this); answerMode.setText("Local diagnostic mode");
         page.addView(answerMode);
         scroll = new ScrollView(this);
         chat = new TextView(this); chat.setTextSize(16); chat.setText("Guardian: Ask me about your phone's current health.\n");
@@ -184,7 +184,7 @@ public final class MainActivity extends Activity {
         EditText key = new EditText(this); key.setHint("Development session token");
         key.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         fields.addView(key);
-        CheckBox model = new CheckBox(this); model.setText("Allow external model processing of questions");
+        CheckBox model = new CheckBox(this); model.setText("Allow experimental model processing of questions");
         fields.addView(model);
         new android.app.AlertDialog.Builder(this).setTitle("Optional AI test session").setView(fields)
             .setNegativeButton("Cancel", null)
@@ -205,7 +205,7 @@ public final class MainActivity extends Activity {
         if (cloud != null) { cloud.close(); cloud = null; }
         brain.clearContext();
         if (connectionButton != null) connectionButton.setText("AI connection");
-        if (answerMode != null) answerMode.setText("Offline device intelligence");
+        if (answerMode != null) answerMode.setText("Local diagnostic mode");
     }
     private void schedule() { HealthSchedule.start(this); }
     private void refresh() {
@@ -274,7 +274,7 @@ public final class MainActivity extends Activity {
                 if (generation != conversationGeneration || isFinishing() || isDestroyed()) return;
                 conversationBusy = false;
                 if (!foreground || (spoken && (!voiceActive || current != session))) return;
-                answerMode.setText(result == null ? (connection == null ? "Offline device intelligence" : "Backend unavailable — offline fallback") :
+                answerMode.setText(result == null ? (connection == null ? "Local diagnostic mode" : "AI backend unavailable — local diagnostics") :
                     ("model_routed".equals(result.mode) ? "AI-assisted topic selection • local evidence" : "Backend diagnostic routing • local evidence"));
                 HealthSnapshot fresh = System.currentTimeMillis() - enriched.timestamp > 300000 ? DeviceMonitor.read(this) : enriched;
                 deliverReply(message, brain.answerWithTopics(message, fresh, result == null ? null : result.topics), spoken);

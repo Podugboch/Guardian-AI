@@ -16,7 +16,7 @@ jobs:
   benchmark:
     name: Evaluate ${{ matrix.id }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -78,7 +78,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m guardianlm.evaluate --model "$MODEL" --timeout 60 > reports/result.json
+          seed_status=0
+          python -m guardianlm.evaluate --model "$MODEL" --timeout 30 > reports/result.json || seed_status=$?
+          validation_status=0
+          python -m guardianlm.evaluate --model "$MODEL" --timeout 30 --dataset validation > reports/validation.json || validation_status=$?
+          test "$seed_status" = 0 && test "$validation_status" = 0
       - name: Record runtime information
         if: always() && matrix.model != 'rules'
         shell: bash
@@ -120,7 +124,7 @@ jobs:
       - name: Generate comparison
         shell: bash
         run: |
-          python -m guardianlm.compare collected | tee comparison.md
+          { echo '## Seed regression cases'; python -m guardianlm.compare collected; echo; echo '## New validation cases'; python -m guardianlm.compare collected --validation; } | tee comparison.md
           cat comparison.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:

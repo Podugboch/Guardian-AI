@@ -21,6 +21,11 @@ class OllamaTests(unittest.TestCase):
             self.assertFalse(body["stream"])
             self.assertNotIn("tools", body)
             self.assertIsNone(req.get_header("Authorization"))
+    def test_summary_must_stand_alone(self):
+        with patch("intelligence.ollama_planner.urllib.request.build_opener") as build:
+            build.return_value.open.return_value.__enter__.return_value.read.return_value = response(["summary", "battery"])
+            with self.assertRaises(ValueError):
+                OllamaPlanner().topics("general check", ())
     def test_unknown_model(self):
         with self.assertRaises(ValueError):
             OllamaPlanner("remote-model:cloud")

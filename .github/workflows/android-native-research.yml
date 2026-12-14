@@ -1,0 +1,51 @@
+name: Guardian Android native research build
+on:
+  push:
+    branches: [feature/guardian-ai-brain]
+    paths:
+      - 'app/**'
+      - '.github/workflows/android-native-research.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK native tools
+        run: |
+          sdkmanager "platforms;android-35" "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Fetch pinned runtime
+        run: |
+          git clone --depth 1 --branch b13044 https://github.com/ggml-org/llama.cpp.git third_party/llama.cpp
+          test "$(git -C third_party/llama.cpp rev-parse HEAD)" = d9fdc03b8f4b7848a272fe196297f2e7c38ff630
+      - name: Build and test ARM64 research APK
+        run: gradle --no-daemon -PguardianNative=true testDebugUnitTest assembleDebug
+      - name: Verify native library packaged without weights
+        run: |
+          python - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import Path
+          p=Path('app/build/outputs/apk/debug/app-debug.apk')
+          with ZipFile(p) as z:
+              assert 'lib/arm64-v8a/libguardian_native.so' in z.namelist()
+              assert not any(n.endswith('.gguf') for n in z.namelist())
+          print('ARM64 library packaged; no model weights in APK.')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guardian-android-arm64-native-research
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error

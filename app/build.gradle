@@ -3,6 +3,7 @@ plugins {
     id 'org.jetbrains.kotlin.android'
     id 'org.jetbrains.kotlin.plugin.compose'
 }
+def nativeResearch = providers.gradleProperty('guardianNative').orElse('false').get() == 'true'
 android {
     namespace 'com.guardian.ai'
     compileSdk 35
@@ -11,8 +12,20 @@ android {
         applicationId 'com.guardian.ai'
         minSdk 26
         targetSdk 35
-        versionCode 7
-        versionName '0.2.3'
+        versionCode 8
+        versionName '0.2.4'
+        buildConfigField 'boolean', 'GUARDIAN_NATIVE', nativeResearch.toString()
+        if (nativeResearch) {
+            ndk { abiFilters 'arm64-v8a' }
+            externalNativeBuild { cmake {
+                arguments '-DANDROID_STL=c++_static', '-DGUARDIAN_LLAMA_DIR=' + rootProject.file('third_party/llama.cpp').absolutePath
+                targets 'guardian_native'
+            } }
+        }
+    }
+    if (nativeResearch) {
+        ndkVersion '28.2.13676358'
+        externalNativeBuild { cmake { path file('src/main/cpp/CMakeLists.txt'); version '3.22.1' } }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

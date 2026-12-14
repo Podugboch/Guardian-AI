@@ -98,6 +98,10 @@ public final class MainActivity extends Activity {
                 prefs.edit().putInt("last_alert", 0).apply();
             }
         });
+        if (BuildConfig.GUARDIAN_NATIVE) button(page, "Offline AI research lab", v -> {
+            stopVoice();
+            startActivity(new Intent(this, NativeResearchActivity.class));
+        });
         button(page, "Health dashboard", v -> startActivity(new Intent(this, DashboardActivity.class)));
         button(page, "Health history & privacy", v -> HistoryPanel.show(this));
         button(page, "Resolve storage issue", v -> {

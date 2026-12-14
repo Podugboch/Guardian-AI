@@ -8,6 +8,7 @@
     </queries>
     <application android:label="Guardian" android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:allowBackup="false" android:usesCleartextTraffic="false">
+        <activity android:name=".NativeResearchActivity" android:exported="false" />
         <activity android:name=".StorageRecoveryActivity" android:exported="false" />
         <activity android:name=".DashboardActivity" android:exported="false" />
         <activity android:name=".MainActivity" android:exported="true">
